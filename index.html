@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=auto">
+  <title>JaferSQL · Image Blob Store · OPFS</title>
+  <!-- Ant Design CSS (core) -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/antd/6.0.0-alpha.3/reset.min.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/antd/6.0.0-alpha.3/antd.min.css">
+  <!-- Font Awesome 6 (beta3) -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+  <!-- React Crop CSS -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/react-image-crop/11.0.10/ReactCrop.css">
+  <!-- xgplayer CSS -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xgplayer@3.0.24/dist/index.min.css">
+  <!-- alertifyjs (semantic theme) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/alertifyjs@1.13.1/build/css/alertify.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/alertifyjs@1.13.1/build/css/themes/semantic.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/alertifyjs@1.13.1/build/alertify.min.js"></script>
+  <!-- JaferSQL (must be served from /assets/jafersql.js) -->
+  <script src="jafersql.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #0b0b0f;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      height: 100dvh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      font-size: 13px;
+    }
+    .app-header {
+      flex-shrink: 0;
+      padding: 8px 12px 6px;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+    }
+    .app-header h1 {
+      background: linear-gradient(135deg, #fff, #a0a0ff);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      font-size: 1.1rem;
+      margin: 0 0 8px 0;
+      font-weight: 600;
+    }
+    .btn-group {
+      display: flex;
+      flex-wrap: nowrap;
+      gap: 8px;
+      margin-bottom: 8px;
+      align-items: center;
+    }
+    .ant-btn-sm {
+      padding: 4px 8px;
+      font-size: 12px;
+      height: 30px;
+      line-height: 1;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .group-label {
+      color: #aaa;
+      font-size: 11px;
+      margin-right: 4px;
+     flex: 1;
+    }
+    .progress-container {
+      flex: 1;
+      min-width: 140px;
+      background: rgba(255,255,255,0.1);
+      border-radius: 20px;
+      height: 6px;
+      overflow: hidden;
+    }
+    .progress-bar {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, #1677ff, #6f42c1);
+      transition: width 0.2s;
+    }
+    .progress-text {
+      font-size: 11px;
+      margin-left: 8px;
+      color: #ccc;
+    }
+    .scrollable-grid {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+      scrollbar-width: thin;
+    }
+    .image-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+     
+      gap: 12px;
+    }
+    .image-card {
+      background: rgba(255,255,255,0.05);
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,0.1);
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .images-row {
+      display: flex;
+      gap: 8px;
+    }
+    .img-wrapper {
+      flex: 1;
+      min-width: 0;
+    }
+    .original-img, .blob-img {
+      width: 100%;
+      aspect-ratio: 1;
+      object-fit: cover;
+      border-radius: 10px;
+      background: #1e1e24;
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+    .card-actions {
+      display: flex;
+      gap: 6px;
+      margin-top: 4px;
+    }
+    .ant-btn-card {
+      flex: 1;
+      background: rgba(255,255,255,0.08);
+      border: none;
+      color: white;
+      font-size: 11px;
+      padding: 4px 0;
+      border-radius: 20px;
+      cursor: pointer;
+      transition: 0.2s;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .ant-btn-card:hover { background: rgba(255,255,255,0.2); }
+    .ant-btn-primary {
+      background: linear-gradient(135deg, #1677ff, #6f42c1);
+    }
+    .status-badge {
+      font-size: 11px;
+      color: #aaa;
+      text-align: center;
+    }
+    footer {
+      font-size: 11px;
+      padding: 6px;
+      text-align: center;
+      color: #6b7280;
+      border-top: 1px solid rgba(255,255,255,0.05);
+    }
+    button:disabled {
+      opacity: 0.7;
+      color: #e0e0e0 !important;
+      background: rgba(255,255,255,0.1) !important;
+      cursor: not-allowed;
+    }
+    .loading-spinner {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-radius: 50%;
+      border-top-color: white;
+      animation: spin 0.6s linear infinite;
+      margin-right: 4px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    i.fa, i.far, i.fas, i.fab { font-size: 12px; margin-right: 4px; }
+  </style>
+<style>
+.img-wrapper {
+position: relative;
+}
+.img-wrapper .overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.img-wrapper .overlay .loading-spinner {
+  display: inline-block;
+  width: 24px;
+  height: 24px;
+  border: 3px solid rgba(255, 255, 255, 0.3);
+  border-radius: 50%;
+  border-top-color: #fff;
+  animation: spin 0.8s linear infinite;
+  box-sizing: border-box;
+}
+.img-wrapper .overlay .loading-spinner.w{
+border: 3px solid rgba(0, 0, 0, 0.3);
+border-top-color: #000;
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+.hidden{
+display: none!important;
+}
+</style>
+</head>
+<body>
+
+<div class="app-header">
+<h1><i class="fas fa-database"></i> JaferSQL · Image Blob Store · OPFS</h1>
+  <div class="btn-group">
+    <span class="group-label"><i class="fas fa-folder-open"></i> DB:</span>
+    <button id="createDbBtn" class="ant-btn ant-btn-sm"><i class="fas fa-plus-circle"></i> DB</button>
+    <button id="storeAllToDbBtn" class="ant-btn ant-btn-sm" disabled><i class="fas fa-save"></i> Store</button>
+    <button id="exportDbBtn" class="ant-btn ant-btn-sm" disabled><i class="fas fa-file-export"></i> Export</button>
+    <button id="downloadDbBtn" class="ant-btn ant-btn-sm" disabled><i class="fas fa-download"></i></button>
+  </div>
+ 
+  <div class="btn-group">
+    <span class="group-label"><i class="fas fa-images"></i> Source:</span>
+    <button id="loadFromUrlBtn" class="ant-btn ant-btn-sm"><i class="fas fa-globe"></i> URL</button>
+    <button id="loadFromDbBtn" class="ant-btn ant-btn-sm" disabled><i class="fas fa-database"></i> Assets</button>
+    <button id="convertAllBtn" class="ant-btn ant-btn-sm ant-btn-primary"><i class="fas fa-sync-alt"></i> Convert All</button>
+  </div>
+  
+</div>
+
+<div class="scrollable-grid">
+  <div id="imageGridContainer" class="image-grid">
+    <!-- Card 0 -->
+<div class="image-card">
+<div class="images-row">
+<div class="img-wrapper">
+<img class="original-img" src="b.png" loading="lazy">
+<div class="overlay"><span class="loading-spinner b"></span></div>
+</div>
+
+<div class="img-wrapper"><img class="blob-img" src="w.png" alt="blob preview"><div class="overlay"><span class="loading-spinner w"></span></div></div>
+
+      </div>
+      <div class="card-actions">
+        <button class="ant-btn-card convert-btn" data-index="0"><i class="fas fa-sync-alt"></i> Blob</button>
+        <button class="ant-btn-card store-single-btn" data-index="0" disabled><i class="fas fa-save"></i> DB</button>
+      </div>
+      <div class="status-badge"><span class="status-span">Ready</span></div>
+    </div>
+    <!-- Card 1 -->
+    <div class="image-card">
+      <div class="images-row">
+        <div class="img-wrapper"><img class="original-img" src="b.png" loading="lazy"><div class="overlay"><span class="loading-spinner b"></span></div></div>
+        <div class="img-wrapper"><img class="blob-img" src="w.png" alt="blob preview"><div class="overlay"><span class="loading-spinner w"></span></div></div>
+      </div>
+      <div class="card-actions">
+        <button class="ant-btn-card convert-btn" data-index="1"><i class="fas fa-sync-alt"></i> Blob</button>
+        <button class="ant-btn-card store-single-btn" data-index="1" disabled><i class="fas fa-save"></i> DB</button>
+      </div>
+      <div class="status-badge"><span class="status-span">Ready</span></div>
+    </div>
+    <!-- Card 2 -->
+    <div class="image-card">
+      <div class="images-row">
+        <div class="img-wrapper"><img class="original-img" src="b.png" loading="lazy"><div class="overlay"><span class="loading-spinner b"></span></div></div>
+        <div class="img-wrapper"><img class="blob-img" src="w.png" alt="blob preview"><div class="overlay"><span class="loading-spinner w"></span></div></div>
+      </div>
+      <div class="card-actions">
+        <button class="ant-btn-card convert-btn" data-index="2"><i class="fas fa-sync-alt"></i> Blob</button>
+        <button class="ant-btn-card store-single-btn" data-index="2" disabled><i class="fas fa-save"></i> DB</button>
+      </div>
+      <div class="status-badge"><span class="status-span">Ready</span></div>
+    </div>
+    <!-- Card 3 -->
+    <div class="image-card">
+      <div class="images-row">
+        <div class="img-wrapper"><img class="original-img" src="b.png" loading="lazy"><div class="overlay"><span class="loading-spinner b"></span></div></div>
+        <div class="img-wrapper"><img class="blob-img" src="w.png" alt="blob preview"><div class="overlay"><span class="loading-spinner w"></span></div></div>
+      </div>
+      <div class="card-actions">
+        <button class="ant-btn-card convert-btn" data-index="3"><i class="fas fa-sync-alt"></i> Blob</button>
+        <button class="ant-btn-card store-single-btn" data-index="3" disabled><i class="fas fa-save"></i> DB</button>
+      </div>
+      <div class="status-badge"><span class="status-span">Ready</span></div>
+    </div>
+    <!-- Card 4 -->
+    <div class="image-card">
+      <div class="images-row">
+        <div class="img-wrapper"><img class="original-img" src="b.png" loading="lazy"><div class="overlay"><span class="loading-spinner b"></span></div></div>
+        <div class="img-wrapper"><img class="blob-img" src="w.png" alt="blob preview"><div class="overlay"><span class="loading-spinner w"></span></div></div>
+      </div>
+      <div class="card-actions">
+        <button class="ant-btn-card convert-btn" data-index="4"><i class="fas fa-sync-alt"></i> Blob</button>
+        <button class="ant-btn-card store-single-btn" data-index="4" disabled><i class="fas fa-save"></i> DB</button>
+      </div>
+      <div class="status-badge"><span class="status-span">Ready</span></div>
+    </div>
+    <!-- Card 5 -->
+    <div class="image-card">
+      <div class="images-row">
+        <div class="img-wrapper"><img class="original-img" src="b.png" loading="lazy"><div class="overlay"><span class="loading-spinner b"></span></div></div>
+        <div class="img-wrapper"><img class="blob-img" src="w.png" alt="blob preview"><div class="overlay"><span class="loading-spinner w"></span></div></div>
+      </div>
+      <div class="card-actions">
+        <button class="ant-btn-card convert-btn" data-index="5"><i class="fas fa-sync-alt"></i> Blob</button>
+        <button class="ant-btn-card store-single-btn" data-index="5" disabled><i class="fas fa-save"></i> DB</button>
+      </div>
+      <div class="status-badge"><span class="status-span">Ready</span></div>
+    </div>
+    <!-- Card 6 -->
+    <div class="image-card">
+      <div class="images-row">
+        <div class="img-wrapper"><img class="original-img" src="b.png" loading="lazy"><div class="overlay"><span class="loading-spinner b"></span></div></div>
+        <div class="img-wrapper"><img class="blob-img" src="w.png" alt="blob preview"><div class="overlay"><span class="loading-spinner w"></span></div></div>
+      </div>
+      <div class="card-actions">
+        <button class="ant-btn-card convert-btn" data-index="6"><i class="fas fa-sync-alt"></i> Blob</button>
+        <button class="ant-btn-card store-single-btn" data-index="6" disabled><i class="fas fa-save"></i> DB</button>
+      </div>
+      <div class="status-badge"><span class="status-span">Ready</span></div>
+    </div>
+    <!-- Card 7 -->
+    <div class="image-card">
+      <div class="images-row">
+        <div class="img-wrapper"><img class="original-img" src="b.png" loading="lazy"><div class="overlay"><span class="loading-spinner b"></span></div></div>
+        <div class="img-wrapper"><img class="blob-img" src="w.png" alt="blob preview"><div class="overlay"><span class="loading-spinner w"></span></div></div>
+      </div>
+      <div class="card-actions">
+        <button class="ant-btn-card convert-btn" data-index="7"><i class="fas fa-sync-alt"></i> Blob</button>
+        <button class="ant-btn-card store-single-btn" data-index="7" disabled><i class="fas fa-save"></i> DB</button>
+      </div>
+      <div class="status-badge"><span class="status-span">Ready</span></div>
+    </div>
+    <!-- Card 8 -->
+    <div class="image-card">
+      <div class="images-row">
+        <div class="img-wrapper"><img class="original-img" src="b.png" loading="lazy"><div class="overlay"><span class="loading-spinner b"></span></div></div>
+        <div class="img-wrapper"><img class="blob-img" src="w.png" alt="blob preview"><div class="overlay"><span class="loading-spinner w"></span></div></div>
+      </div>
+      <div class="card-actions">
+        <button class="ant-btn-card convert-btn" data-index="8"><i class="fas fa-sync-alt"></i> Blob</button>
+        <button class="ant-btn-card store-single-btn" data-index="8" disabled><i class="fas fa-save"></i> DB</button>
+      </div>
+      <div class="status-badge"><span class="status-span">Ready</span></div>
+    </div>
+    <!-- Card 9 -->
+    <div class="image-card">
+      <div class="images-row">
+        <div class="img-wrapper"><img class="original-img" src="b.png" loading="lazy"><div class="overlay"><span class="loading-spinner b"></span></div></div>
+        <div class="img-wrapper"><img class="blob-img" src="w.png" alt="blob preview"><div class="overlay"><span class="loading-spinner w"></span></div></div>
+      </div>
+      <div class="card-actions">
+        <button class="ant-btn-card convert-btn" data-index="9"><i class="fas fa-sync-alt"></i> Blob</button>
+        <button class="ant-btn-card store-single-btn" data-index="9" disabled><i class="fas fa-save"></i> DB</button>
+      </div>
+      <div class="status-badge"><span class="status-span">Ready</span></div>
+    </div>
+    <!-- Card 10 -->
+    <div class="image-card">
+      <div class="images-row">
+        <div class="img-wrapper"><img class="original-img" src="b.png" loading="lazy"><div class="overlay"><span class="loading-spinner b"></span></div></div>
+        <div class="img-wrapper"><img class="blob-img" src="w.png" alt="blob preview"><div class="overlay"><span class="loading-spinner w"></span></div></div>
+      </div>
+      <div class="card-actions">
+        <button class="ant-btn-card convert-btn" data-index="10"><i class="fas fa-sync-alt"></i> Blob</button>
+        <button class="ant-btn-card store-single-btn" data-index="10" disabled><i class="fas fa-save"></i> DB</button>
+      </div>
+      <div class="status-badge"><span class="status-span">Ready</span></div>
+    </div>
+    <!-- Card 11 -->
+    <div class="image-card">
+      <div class="images-row">
+        <div class="img-wrapper"><img class="original-img" src="b.png" loading="lazy"><div class="overlay"><span class="loading-spinner b"></span></div></div>
+        <div class="img-wrapper"><img class="blob-img" src="w.png" alt="blob preview"><div class="overlay"><span class="loading-spinner w"></span></div></div>
+      </div>
+      <div class="card-actions">
+        <button class="ant-btn-card convert-btn" data-index="11"><i class="fas fa-sync-alt"></i> Blob</button>
+        <button class="ant-btn-card store-single-btn" data-index="11" disabled><i class="fas fa-save"></i> DB</button>
+      </div>
+      <div class="status-badge"><span class="status-span">Ready</span></div>
+    </div>
+    <!-- Card 12 -->
+    <div class="image-card">
+      <div class="images-row">
+        <div class="img-wrapper"><img class="original-img" src="b.png" loading="lazy"><div class="overlay"><span class="loading-spinner b"></span></div></div>
+        <div class="img-wrapper"><img class="blob-img" src="w.png" alt="blob preview"><div class="overlay"><span class="loading-spinner w"></span></div></div>
+      </div>
+      <div class="card-actions">
+        <button class="ant-btn-card convert-btn" data-index="12"><i class="fas fa-sync-alt"></i> Blob</button>
+        <button class="ant-btn-card store-single-btn" data-index="12" disabled><i class="fas fa-save"></i> DB</button>
+      </div>
+      <div class="status-badge"><span class="status-span">Ready</span></div>
+    </div>
+    <!-- Card 13 -->
+    <div class="image-card">
+      <div class="images-row">
+        <div class="img-wrapper"><img class="original-img" src="b.png" loading="lazy"><div class="overlay"><span class="loading-spinner b"></span></div></div>
+        <div class="img-wrapper"><img class="blob-img" src="w.png" alt="blob preview"><div class="overlay"><span class="loading-spinner w"></span></div></div>
+      </div>
+      <div class="card-actions">
+        <button class="ant-btn-card convert-btn" data-index="13"><i class="fas fa-sync-alt"></i> Blob</button>
+        <button class="ant-btn-card store-single-btn" data-index="13" disabled><i class="fas fa-save"></i> DB</button>
+      </div>
+      <div class="status-badge"><span class="status-span">Ready</span></div>
+    </div>
+    <!-- Card 14 -->
+    <div class="image-card">
+      <div class="images-row">
+        <div class="img-wrapper"><img class="original-img" src="b.png" loading="lazy"><div class="overlay"><span class="loading-spinner b"></span></div></div>
+        <div class="img-wrapper"><img class="blob-img" src="w.png" alt="blob preview"><div class="overlay"><span class="loading-spinner w"></span></div></div>
+      </div>
+      <div class="card-actions">
+        <button class="ant-btn-card convert-btn" data-index="14"><i class="fas fa-sync-alt"></i> Blob</button>
+        <button class="ant-btn-card store-single-btn" data-index="14" disabled><i class="fas fa-save"></i> DB</button>
+      </div>
+      <div class="status-badge"><span class="status-span">Ready</span></div>
+    </div>
+    <!-- Card 15 -->
+    <div class="image-card">
+      <div class="images-row">
+        <div class="img-wrapper"><img class="original-img" src="b.png" loading="lazy"><div class="overlay"><span class="loading-spinner b"></span></div></div>
+        <div class="img-wrapper"><img class="blob-img" src="w.png" alt="blob preview"><div class="overlay"><span class="loading-spinner w"></span></div></div>
+      </div>
+      <div class="card-actions">
+        <button class="ant-btn-card convert-btn" data-index="15"><i class="fas fa-sync-alt"></i> Blob</button>
+        <button class="ant-btn-card store-single-btn" data-index="15" disabled><i class="fas fa-save"></i> DB</button>
+      </div>
+      <div class="status-badge"><span class="status-span">Ready</span></div>
+    </div>
+    <!-- Card 16 -->
+    <div class="image-card">
+      <div class="images-row">
+        <div class="img-wrapper"><img class="original-img" src="b.png" loading="lazy"><div class="overlay"><span class="loading-spinner b"></span></div></div>
+        <div class="img-wrapper"><img class="blob-img" src="w.png" alt="blob preview"><div class="overlay"><span class="loading-spinner w"></span></div></div>
+      </div>
+      <div class="card-actions">
+        <button class="ant-btn-card convert-btn" data-index="16"><i class="fas fa-sync-alt"></i> Blob</button>
+        <button class="ant-btn-card store-single-btn" data-index="16" disabled><i class="fas fa-save"></i> DB</button>
+      </div>
+      <div class="status-badge"><span class="status-span">Ready</span></div>
+    </div>
+    <!-- Card 17 -->
+    <div class="image-card">
+      <div class="images-row">
+        <div class="img-wrapper"><img class="original-img" src="b.png" loading="lazy"><div class="overlay"><span class="loading-spinner b"></span></div></div>
+        <div class="img-wrapper"><img class="blob-img" src="w.png" alt="blob preview"><div class="overlay"><span class="loading-spinner w"></span></div></div>
+      </div>
+      <div class="card-actions">
+        <button class="ant-btn-card convert-btn" data-index="17"><i class="fas fa-sync-alt"></i> Blob</button>
+        <button class="ant-btn-card store-single-btn" data-index="17" disabled><i class="fas fa-save"></i> DB</button>
+      </div>
+      <div class="status-badge"><span class="status-span">Ready</span></div>
+    </div>
+    <!-- Card 18 -->
+    <div class="image-card">
+      <div class="images-row">
+        <div class="img-wrapper"><img class="original-img" src="b.png" loading="lazy"><div class="overlay"><span class="loading-spinner b"></span></div></div>
+        <div class="img-wrapper"><img class="blob-img" src="w.png" alt="blob preview"><div class="overlay"><span class="loading-spinner w"></span></div></div>
+      </div>
+      <div class="card-actions">
+        <button class="ant-btn-card convert-btn" data-index="18"><i class="fas fa-sync-alt"></i> Blob</button>
+        <button class="ant-btn-card store-single-btn" data-index="18" disabled><i class="fas fa-save"></i> DB</button>
+      </div>
+      <div class="status-badge"><span class="status-span">Ready</span></div>
+    </div>
+    <!-- Card 19 -->
+    <div class="image-card">
+      <div class="images-row">
+        <div class="img-wrapper"><img class="original-img" src="b.png" loading="lazy"><div class="overlay"><span class="loading-spinner b"></span></div></div>
+        <div class="img-wrapper"><img class="blob-img" src="w.png" alt="blob preview"><div class="overlay"><span class="loading-spinner w"></span></div></div>
+      </div>
+      <div class="card-actions">
+        <button class="ant-btn-card convert-btn" data-index="19"><i class="fas fa-sync-alt"></i> Blob</button>
+        <button class="ant-btn-card store-single-btn" data-index="19" disabled><i class="fas fa-save"></i> DB</button>
+      </div>
+      <div class="status-badge"><span class="status-span">Ready</span></div>
+    </div>
+    <!-- Card 20 -->
+    <div class="image-card">
+      <div class="images-row">
+        <div class="img-wrapper"><img class="original-img" src="b.png" loading="lazy"><div class="overlay"><span class="loading-spinner b"></span></div></div>
+        <div class="img-wrapper"><img class="blob-img" src="w.png" alt="blob preview"><div class="overlay"><span class="loading-spinner w"></span></div></div>
+      </div>
+      <div class="card-actions">
+        <button class="ant-btn-card convert-btn" data-index="20"><i class="fas fa-sync-alt"></i> Blob</button>
+        <button class="ant-btn-card store-single-btn" data-index="20" disabled><i class="fas fa-save"></i> DB</button>
+      </div>
+      <div class="status-badge"><span class="status-span">Ready</span></div>
+    </div>
+    <!-- Card 21 -->
+    <div class="image-card">
+      <div class="images-row">
+        <div class="img-wrapper"><img class="original-img" src="b.png" loading="lazy"><div class="overlay"><span class="loading-spinner b"></span></div></div>
+        <div class="img-wrapper"><img class="blob-img" src="w.png" alt="blob preview"><div class="overlay"><span class="loading-spinner w"></span></div></div>
+      </div>
+      <div class="card-actions">
+        <button class="ant-btn-card convert-btn" data-index="21"><i class="fas fa-sync-alt"></i> Blob</button>
+        <button class="ant-btn-card store-single-btn" data-index="21" disabled><i class="fas fa-save"></i> DB</button>
+      </div>
+      <div class="status-badge"><span class="status-span">Ready</span></div>
+    </div>
+    <!-- Card 22 -->
+    <div class="image-card">
+      <div class="images-row">
+        <div class="img-wrapper"><img class="original-img" src="b.png" loading="lazy"><div class="overlay"><span class="loading-spinner b"></span></div></div>
+        <div class="img-wrapper"><img class="blob-img" src="w.png" alt="blob preview"><div class="overlay"><span class="loading-spinner w"></span></div></div>
+      </div>
+      <div class="card-actions">
+        <button class="ant-btn-card convert-btn" data-index="22"><i class="fas fa-sync-alt"></i> Blob</button>
+        <button class="ant-btn-card store-single-btn" data-index="22" disabled><i class="fas fa-save"></i> DB</button>
+      </div>
+      <div class="status-badge"><span class="status-span">Ready</span></div>
+    </div>
+    <!-- Card 23 -->
+    <div class="image-card">
+      <div class="images-row">
+        <div class="img-wrapper"><img class="original-img" src="b.png" loading="lazy"><div class="overlay"><span class="loading-spinner b"></span></div></div>
+        <div class="img-wrapper"><img class="blob-img" src="w.png" alt="blob preview"><div class="overlay"><span class="loading-spinner w"></span></div></div>
+      </div>
+      <div class="card-actions">
+        <button class="ant-btn-card convert-btn" data-index="23"><i class="fas fa-sync-alt"></i> Blob</button>
+        <button class="ant-btn-card store-single-btn" data-index="23" disabled><i class="fas fa-save"></i> DB</button>
+      </div>
+      <div class="status-badge"><span class="status-span">Ready</span></div>
+    </div>
+    <!-- Card 24 -->
+    <div class="image-card">
+      <div class="images-row">
+        <div class="img-wrapper"><img class="original-img" src="b.png" loading="lazy"><div class="overlay"><span class="loading-spinner b"></span></div></div>
+        <div class="img-wrapper"><img class="blob-img" src="w.png" alt="blob preview"><div class="overlay"><span class="loading-spinner w"></span></div></div>
+      </div>
+      <div class="card-actions">
+        <button class="ant-btn-card convert-btn" data-index="24"><i class="fas fa-sync-alt"></i> Blob</button>
+        <button class="ant-btn-card store-single-btn" data-index="24" disabled><i class="fas fa-save"></i> DB</button>
+      </div>
+      <div class="status-badge"><span class="status-span">Ready</span></div>
+    </div>
+    <!-- Card 25 -->
+    <div class="image-card">
+      <div class="images-row">
+        <div class="img-wrapper"><img class="original-img" src="b.png" loading="lazy"><div class="overlay"><span class="loading-spinner b"></span></div></div>
+        <div class="img-wrapper"><img class="blob-img" src="w.png" alt="blob preview"><div class="overlay"><span class="loading-spinner w"></span></div></div>
+      </div>
+      <div class="card-actions">
+        <button class="ant-btn-card convert-btn" data-index="25"><i class="fas fa-sync-alt"></i> Blob</button>
+        <button class="ant-btn-card store-single-btn" data-index="25" disabled><i class="fas fa-save"></i> DB</button>
+      </div>
+      <div class="status-badge"><span class="status-span">Ready</span></div>
+    </div>
+    <!-- Card 26 -->
+    <div class="image-card">
+      <div class="images-row">
+        <div class="img-wrapper"><img class="original-img" src="b.png" loading="lazy"><div class="overlay"><span class="loading-spinner b"></span></div></div>
+        <div class="img-wrapper"><img class="blob-img" src="w.png" alt="blob preview"><div class="overlay"><span class="loading-spinner w"></span></div></div>
+      </div>
+      <div class="card-actions">
+        <button class="ant-btn-card convert-btn" data-index="26"><i class="fas fa-sync-alt"></i> Blob</button>
+        <button class="ant-btn-card store-single-btn" data-index="26" disabled><i class="fas fa-save"></i> DB</button>
+      </div>
+      <div class="status-badge"><span class="status-span">Ready</span></div>
+    </div>
+    <!-- Card 27 -->
+    <div class="image-card">
+      <div class="images-row">
+        <div class="img-wrapper"><img class="original-img" src="b.png" loading="lazy"><div class="overlay"><span class="loading-spinner b"></span></div></div>
+        <div class="img-wrapper"><img class="blob-img" src="w.png" alt="blob preview"><div class="overlay"><span class="loading-spinner w"></span></div></div>
+      </div>
+      <div class="card-actions">
+        <button class="ant-btn-card convert-btn" data-index="27"><i class="fas fa-sync-alt"></i> Blob</button>
+        <button class="ant-btn-card store-single-btn" data-index="27" disabled><i class="fas fa-save"></i> DB</button>
+      </div>
+      <div class="status-badge"><span class="status-span">Ready</span></div>
+    </div>
+    <!-- Card 28 -->
+    <div class="image-card">
+      <div class="images-row">
+        <div class="img-wrapper"><img class="original-img" src="b.png" loading="lazy"><div class="overlay"><span class="loading-spinner b"></span></div></div>
+        <div class="img-wrapper"><img class="blob-img" src="w.png" alt="blob preview"><div class="overlay"><span class="loading-spinner w"></span></div></div>
+      </div>
+      <div class="card-actions">
+        <button class="ant-btn-card convert-btn" data-index="28"><i class="fas fa-sync-alt"></i> Blob</button>
+        <button class="ant-btn-card store-single-btn" data-index="28" disabled><i class="fas fa-save"></i> DB</button>
+      </div>
+      <div class="status-badge"><span class="status-span">Ready</span></div>
+    </div>
+  </div>
+</div>
+<footer>
+<div class="btn-group">
+    <div class="progress-container">
+      <div id="globalProgressBar" class="progress-bar"></div>
+    </div>
+    <span id="progressText" class="progress-text">0/0</span>
+  </div>
+
+
+<div class="btn-group">
+<span class="group-label"><i class="fas fa-folder-open"></i> OPFS:</span>
+<button id="saveToOpfsBtn" class="ant-btn ant-btn-sm" disabled><i class="fas fa-hdd"></i> Save to OPFS</button>
+<button id="loadFromOpfsBtn" class="ant-btn ant-btn-sm" disabled><i class="fas fa-cloud-upload-alt"></i> Load from OPFS</button>
+</div>
+</footer>
+
+<script src="pixBlob.js"></script>
+
+</body>
+</html>
